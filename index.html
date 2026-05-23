@@ -577,8 +577,11 @@
             }
             endQuiz() {
                 this.isFinished = true;
-                this.container.innerHTML = `<h2 class="completion-msg">Evaluación Económica Finalizada</h2><p style="text-align:center; font-size: 1.5rem; margin-top:1rem;">Precisión Teórica: ${this.score} / ${this.questions.length}</p><div style="text-align:center; margin-top:2rem;"><button class="nav-btn" onclick="quizApp.start()">Reiniciar Simulación</button></div>`;
+                this.container.innerHTML = `<h2 class="completion-msg">Evaluación Económica Finalizada</h2><p style="text-align:center; font-size: 1.5rem; margin-top:1rem;">Precisión Teórica: ${this.score} / ${this.questions.length}</p><div style="text-align:center; margin-top:2rem;"><button class="nav-btn" id="btn-restart-quiz">Reiniciar Simulación</button></div>`;
                 this.timerBar.style.width = '0%';
+                
+                document.getElementById('btn-restart-quiz').onclick = () => this.start();
+
                 if (this.score === this.questions.length) fireConfetti();
             }
         }
@@ -603,7 +606,7 @@
                 const defs = [...this.data].sort(() => Math.random() - 0.5);
 
                 terms.forEach(item => {
-                    const el = document.createElement('div'); el.className = 'draggable-term'; el.draggable = true; el.textContent = item.term; el.dataset.id = item.id;
+                    const el = document.createElement('div'); el.className = 'draggable-term'; el.draggable = true; el.textContent = item.term; el.dataset.id = item.id; el.id = item.id;
                     el.ondragstart = (e) => { e.dataTransfer.setData('text/plain', item.id); setTimeout(() => el.style.opacity = '0.4', 0); };
                     el.ondragend = () => el.style.opacity = '1';
                     
@@ -651,12 +654,14 @@
                 if (zone.classList.contains('matched')) return;
                 const draggedId = e.dataTransfer.getData('text/plain');
                 if (draggedId === zone.dataset.matchId) {
-                    const draggedEl = document.querySelector(`.draggable-term[data-id="${draggedId}"]`);
-                    zone.innerHTML = ''; zone.appendChild(draggedEl);
-                    draggedEl.draggable = false; draggedEl.style.margin = '0'; draggedEl.style.border = 'none';
-                    draggedEl.classList.remove('selected');
-                    zone.classList.add('matched'); this.matches++;
-                    if (this.matches === this.data.length) { setTimeout(() => fireConfetti(), 300); }
+                    const draggedEl = document.getElementById(draggedId);
+                    if (draggedEl) {
+                        zone.innerHTML = ''; zone.appendChild(draggedEl);
+                        draggedEl.draggable = false; draggedEl.style.margin = '0'; draggedEl.style.border = 'none';
+                        draggedEl.classList.remove('selected');
+                        zone.classList.add('matched'); this.matches++;
+                        if (this.matches === this.data.length) { setTimeout(() => fireConfetti(), 300); }
+                    }
                 } else {
                     const origBorder = zone.style.borderColor;
                     zone.style.borderColor = 'var(--accent-alert)'; setTimeout(() => zone.style.borderColor = origBorder, 500);
@@ -718,76 +723,78 @@
 
         /**
          * ========================================================================
-           class BinarySorterManager {
+         class BinarySorterManager {
             constructor(data) {
                 this.data = [...data].sort(() => Math.random() - 0.5);
                 this.pool = document.getElementById('sorter-pool');
-                this.selectedItemId = null;
-                this.selectedItemType = null;
                 this.init();
             }
             init() {
                 this.pool.innerHTML = '';
                 document.getElementById('bin-fiscal').innerHTML = '';
                 document.getElementById('bin-monetaria').innerHTML = '';
-                this.selectedItemId = null;
-                this.selectedItemType = null;
 
                 this.data.forEach(item => {
                     const el = document.createElement('div');
                     el.className = 'sorter-item';
-                    el.id = item.id; // Asignar ID inmediatamente
                     el.draggable = true;
                     el.textContent = item.text;
                     el.dataset.type = item.type;
+                    el.id = item.id;
                     
-                    el.ondragstart = (e) => { e.dataTransfer.setData('text/plain', item.type); e.dataTransfer.setData('text/id', item.id); setTimeout(() => el.style.opacity = '0.4', 0); };
+                    // Drag events
+                    el.ondragstart = (e) => {
+                        e.dataTransfer.setData('text/plain', item.id);
+                        setTimeout(() => el.style.opacity = '0.4', 0);
+                    };
                     el.ondragend = () => el.style.opacity = '1';
                     
-                    // Click/Touch handler
-                    el.onclick = () => this.handleItemClick(el);
+                    // Click event for mobile tap matching
+                    el.onclick = () => {
+                        if (!el.draggable) return;
+                        document.querySelectorAll('.sorter-item').forEach(i => i.classList.remove('selected'));
+                        el.classList.add('selected');
+                    };
+                    
                     this.pool.appendChild(el);
                 });
 
                 document.querySelectorAll('.bin').forEach(bin => {
-                    bin.ondragover = e => { e.preventDefault(); bin.style.backgroundColor = 'rgba(255,255,255,0.05)'; };
+                    // Drag events
+                    bin.ondragover = e => {
+                        e.preventDefault();
+                        bin.style.backgroundColor = 'rgba(255,255,255,0.05)';
+                    };
                     bin.ondragleave = () => bin.style.backgroundColor = 'var(--bg-secondary)';
                     bin.ondrop = e => this.handleDrop(e, bin);
                     
-                    // Click/Touch handler
-                    bin.onclick = () => this.handleBinClick(bin);
+                    // Click event for mobile tap matching
+                    bin.onclick = () => {
+                        const selectedEl = document.querySelector('.sorter-item.selected');
+                        if (selectedEl) {
+                            const expectedType = bin.getAttribute('data-bin');
+                            const draggedType = selectedEl.dataset.type;
+                            
+                            if (draggedType === expectedType) {
+                                selectedEl.style.margin = '0';
+                                selectedEl.style.backgroundColor = 'var(--bg-primary)';
+                                selectedEl.style.border = `1px solid ${expectedType === 'fiscal' ? 'var(--accent-interactive)' : 'var(--accent-warning)'}`;
+                                selectedEl.draggable = false;
+                                selectedEl.classList.remove('selected');
+                                
+                                bin.querySelector('.bin-items').appendChild(selectedEl);
+                                if (this.pool.children.length === 0) fireConfetti();
+                            } else {
+                                selectedEl.classList.remove('selected');
+                                selectedEl.style.backgroundColor = 'var(--accent-alert)';
+                                const origBg = 'var(--bg-tertiary)';
+                                setTimeout(() => {
+                                    selectedEl.style.backgroundColor = origBg;
+                                }, 400);
+                            }
+                        }
+                    };
                 });
-            }
-
-            handleItemClick(el) {
-                if (el.draggable === false) return;
-                document.querySelectorAll('.sorter-item').forEach(item => item.classList.remove('selected'));
-                el.classList.add('selected');
-                this.selectedItemId = el.id;
-                this.selectedItemType = el.dataset.type;
-            }
-
-            handleBinClick(bin) {
-                if (!this.selectedItemId) return;
-                const expectedType = bin.getAttribute('data-bin');
-                if (this.selectedItemType === expectedType) {
-                    const draggedEl = document.getElementById(this.selectedItemId);
-                    draggedEl.style.margin = '0';
-                    draggedEl.style.backgroundColor = 'var(--bg-primary)';
-                    draggedEl.style.border = `1px solid ${expectedType === 'fiscal' ? 'var(--accent-interactive)' : 'var(--accent-warning)'}`;
-                    draggedEl.draggable = false;
-                    draggedEl.classList.remove('selected');
-                    
-                    bin.querySelector('.bin-items').appendChild(draggedEl);
-                    this.selectedItemId = null;
-                    this.selectedItemType = null;
-                    
-                    if (this.pool.children.length === 0) fireConfetti();
-                } else {
-                    const el = document.getElementById(this.selectedItemId);
-                    el.style.backgroundColor = 'var(--accent-alert)';
-                    setTimeout(() => el.style.backgroundColor = 'var(--bg-tertiary)', 400);
-                }
             }
 
             handleDrop(e, bin) {
@@ -795,24 +802,25 @@
                 bin.style.backgroundColor = 'var(--bg-secondary)';
                 
                 const expectedType = bin.getAttribute('data-bin');
-                const draggedType = e.dataTransfer.getData('text/plain');
-                const draggedId = e.dataTransfer.getData('text/id');
+                const draggedId = e.dataTransfer.getData('text/plain');
+                const draggedEl = document.getElementById(draggedId);
 
-                if (draggedType === expectedType) {
-                    const draggedEl = document.getElementById(draggedId);
-                    draggedEl.style.margin = '0';
-                    draggedEl.style.backgroundColor = 'var(--bg-primary)';
-                    draggedEl.style.border = `1px solid ${expectedType === 'fiscal' ? 'var(--accent-interactive)' : 'var(--accent-warning)'}`;
-                    draggedEl.draggable = false;
-                    draggedEl.classList.remove('selected');
-                    
-                    bin.querySelector('.bin-items').appendChild(draggedEl);
-                    
-                    if (this.pool.children.length === 0) fireConfetti();
-                } else {
-                    const el = document.getElementById(draggedId);
-                    el.style.backgroundColor = 'var(--accent-alert)';
-                    setTimeout(() => el.style.backgroundColor = 'var(--bg-tertiary)', 400);
+                if (draggedEl) {
+                    const draggedType = draggedEl.dataset.type;
+                    if (draggedType === expectedType) {
+                        draggedEl.style.margin = '0';
+                        draggedEl.style.backgroundColor = 'var(--bg-primary)';
+                        draggedEl.style.border = `1px solid ${expectedType === 'fiscal' ? 'var(--accent-interactive)' : 'var(--accent-warning)'}`;
+                        draggedEl.draggable = false;
+                        draggedEl.classList.remove('selected');
+                        
+                        bin.querySelector('.bin-items').appendChild(draggedEl);
+                        
+                        if (this.pool.children.length === 0) fireConfetti();
+                    } else {
+                        draggedEl.style.backgroundColor = 'var(--accent-alert)';
+                        setTimeout(() => draggedEl.style.backgroundColor = 'var(--bg-tertiary)', 400);
+                    }
                 }
             }
         }
