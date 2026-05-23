@@ -1,0 +1,14 @@
+{
+  "name": "GamiStudy - Macroeconomía y Modelo OA-DA",
+  "short_name": "GamiStudy",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "theme_color": "#070B14",
+  "background_color": "#070B14",
+  "display": "standalone"
+}
